@@ -1,0 +1,3 @@
+declauding v0.13.0 by oaustegard, MIT (see LICENSE)
+https://github.com/oaustegard/claude-skills/releases/tag/declauding-v0.13.0
+Text files only, used as the instructions for a Claude pass; no scripts copied or run.

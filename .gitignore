@@ -1,0 +1,16 @@
+# The author's writing, pairs, model outputs, reads and spend stay local.
+data/
+runs/
+local/
+.qa/
+budget*.json
+SCAN-REPORT.md
+
+# Keys
+.env
+.env.*
+
+__pycache__/
+*.pyc
+.venv/
+.DS_Store

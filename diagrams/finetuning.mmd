@@ -1,0 +1,57 @@
+graph TD
+  %% tin:composition
+  subgraph writing["The author's writing"]
+    direction LR
+    %% tin:group lane
+    public[("Public writing<br/>Essays, notes, posts and emails")]:::store
+    curated[("Curated prompts<br/>Chosen messages to agents and saved prompts")]:::store
+    routine[("Routine agent messages<br/>From coding-agent sessions")]:::store
+  end
+  corpus["Build the corpus<br/>The author's exact text, English, 30 words or more, no pasted logs or code. Split by family into train, dev and untouched."]:::step
+  subgraph middle
+    direction LR
+    %% tin:group layout
+    subgraph reverse["Reverse translation"]
+      direction TD
+      %% tin:group frame
+      paraphrase["Paraphrase each piece once<br/>Four teacher models rewrite it as bland assistant prose. A failed draw is never retried."]:::step
+      review["Review every pair<br/>Hold pairs that are mostly pasted text, or where the paraphrase lost the meaning"]:::step
+      pairs[("Training pairs<br/>Input: the paraphrase. Target: the author's exact text.")]:::store
+    end
+    untouched[("Untouched set<br/>Kept away from every paid step until one final run")]:::store
+  end
+  subgraph training["Training"]
+    direction TD
+    %% tin:group frame
+    clean["Strip chat filler<br/>Openers the author types to agents, such as 'ok now', cut from the targets"]:::step
+    sets["Three nested sets<br/>A: public writing. B: plus curated prompts. C: plus routine messages."]:::step
+    lora["LoRA fine-tune of Qwen3.6 35B-A3B<br/>Loss on the target text only. Rank 16, learning rate 1e-4, batch 5, 4 epochs, seed 42."]:::step
+  end
+  subgraph evaluation["Choosing the model"]
+    direction TD
+    %% tin:group frame
+    devscore["Score the dev pairs<br/>Distance to the author's text, added filler, runaway outputs"]:::step
+    subgraph reads
+      direction LR
+      %% tin:group layout
+      blind["The author's blind reads<br/>Picks between checkpoints and base models without knowing which is which"]:::gate
+      final["One run on the untouched set<br/>The chosen recipe against the paraphrase, run once"]:::step
+    end
+    pick[("The voice model<br/>The chosen LoRA checkpoint, served by an inference provider")]:::store
+  end
+  public --> corpus
+  curated --> corpus
+  routine --> corpus
+  corpus -->|train and dev| paraphrase
+  corpus -->|held back| untouched
+  paraphrase --> review
+  review --> pairs
+  pairs --> clean
+  clean --> sets
+  sets --> lora
+  lora -->|a checkpoint per epoch| devscore
+  devscore --> blind
+  blind --> pick
+  blind --> final
+  untouched --> final
+  blind -.->|habits found in outputs| clean

@@ -1,0 +1,37 @@
+graph TD
+  %% tin:composition
+  start["Start the workflow<br/>From an agent over MCP or from the dashboard: a file in Files, plus optional terms and facts"]:::step
+  subgraph middle
+    direction LR
+    %% tin:group layout
+    subgraph run["One run of custom.voice_rewrite"]
+      direction TD
+      %% tin:group frame
+      read["Read the file<br/>Split it into paragraphs, up to 16 per run"]:::step
+      c6["The voice model rewrites each paragraph<br/>The author's fine-tuned Qwen at an inference provider, one call per paragraph. Needs a route to that provider in Tin."]:::step
+      guard["Guard<br/>A broken rewrite keeps that paragraph's original text"]:::step
+      pass["Edit pass<br/>GPT-6.1 Sol with the declauding skill and a sample of the author's writing, given the first draft for facts"]:::step
+      fact["Fact check<br/>Opus 5.5 at low effort compares with the original and fixes what changed. Needs an Anthropic route in Tin."]:::step
+      checks["Checks in code<br/>Numbers, links, bold leads, terms and paragraph length. A failed step keeps the last good text."]:::step
+    end
+    subgraph side
+      direction TD
+      %% tin:group layout
+      sources[("Project Files<br/>Prompts, the declauding skill (MIT) and the author's writing sample")]:::store
+      usage[("Usage and cost<br/>Each paid call is recorded once, and a retry reuses that record")]:::store
+    end
+  end
+  output[("Files<br/>name.voice.md, and name.voice-notes.md with the issues, checks and cost")]:::store
+  decide["Review<br/>The author approves or asks for changes. Approving publishes nothing."]:::gate
+  start --> read
+  read --> c6
+  c6 --> guard
+  guard --> pass
+  pass --> fact
+  fact --> checks
+  checks --> output
+  output --> decide
+  sources -.->|prompts and sample| pass
+  c6 --> usage
+  pass --> usage
+  fact --> usage

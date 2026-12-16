@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blind read</title>
+<style>
+:root{--bg:#f4f2ec;--card:#fbfaf6;--ink:#141210;--muted:#6d685e;--line:#dcd6ca;--soft:#ebe7de;--on-ink:#f4f2ec}
+@media (prefers-color-scheme:dark){:root{--bg:#141210;--card:#1c1a17;--ink:#ece8df;--muted:#9a948a;--line:#35312b;--soft:#24211d;--on-ink:#141210}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1360px;margin:0 auto;padding:40px 32px 64px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:28px}
+h1{font-size:32px;line-height:1.15;letter-spacing:-.015em;font-weight:400;margin:0 0 8px}
+header p{margin:0;color:var(--muted);max-width:640px}
+.where{text-align:right;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.where b{color:var(--ink);font-weight:400}
+.cands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
+.cand{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 22px 18px}
+.cand.picked{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.num{font-size:22px;line-height:1;margin-bottom:14px}
+.text{white-space:pre-wrap;overflow-wrap:anywhere}
+.cut{color:var(--muted);margin-top:10px}
+.foot{margin-top:auto;padding-top:18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+button{font:inherit;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;padding:7px 16px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button.on{background:var(--ink);color:var(--on-ink);border-color:var(--ink)}
+label{color:var(--muted);display:flex;gap:8px;align-items:center;cursor:pointer;user-select:none}
+label.on{color:var(--ink)}
+input[type=checkbox]{accent-color:var(--ink);width:15px;height:15px;margin:0}
+.others{display:flex;gap:10px;margin:16px 0 40px}
+section h2{font-size:20px;font-weight:400;letter-spacing:-.01em;margin:0 0 10px}
+.orig{max-width:760px}
+.orig .text{color:var(--ink)}
+details{max-width:760px;margin-top:28px;color:var(--muted)}
+summary{cursor:pointer}
+details .text{margin-top:10px}
+nav{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:44px;padding-top:20px;border-top:1px solid var(--line)}
+nav span{color:var(--muted)}
+.keys{color:var(--muted);margin-top:14px}
+@media (max-width:980px){.cands{grid-template-columns:1fr}.wrap{padding:24px 16px 48px}header{flex-direction:column;align-items:flex-start}.where{text-align:left}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Which one sounds most like you?</h1>
+      <p>Three rewrites of the same AI paraphrase, in a different order every time. Pick the one that sounds most like you, and tick any that drop or change what you meant.</p>
+    </div>
+    <div class="where"><b id="pos">1</b> of <span id="total">0</span><br><span id="done">0</span> picked · <span id="status">loading</span></div>
+  </header>
+  <div class="cands" id="cands"></div>
+  <div class="others">
+    <button id="none">None of them</button>
+    <button id="tie">Can't tell them apart</button>
+  </div>
+  <section class="orig">
+    <h2>What you wrote</h2>
+    <div class="text" id="original"></div>
+  </section>
+  <details>
+    <summary>The AI paraphrase they started from</summary>
+    <div class="text" id="input"></div>
+  </details>
+  <nav>
+    <button id="prev">Previous</button>
+    <span id="hint"></span>
+    <button id="next">Next</button>
+  </nav>
+  <div class="keys">Keys: 1, 2 and 3 pick; 0 is none of them; the arrow keys move between items.</div>
+</div>
+<script>
+let items=[],picks={},pos=0;
+const $=id=>document.getElementById(id);
+const state=()=>picks[items[pos].id]||(picks[items[pos].id]={pick:null,flags:[]});
+const done=()=>items.filter(x=>picks[x.id]&&picks[x.id].pick).length;
+function render(){
+  const it=items[pos],p=state();
+  $('pos').textContent=pos+1;$('total').textContent=items.length;$('done').textContent=done();
+  const box=$('cands');box.replaceChildren();
+  for(const c of it.candidates){
+    const card=document.createElement('article');card.className='cand'+(p.pick===c.slot?' picked':'');
+    const num=document.createElement('div');num.className='num';num.textContent=c.slot;
+    const text=document.createElement('div');text.className='text';text.textContent=c.text;
+    card.append(num,text);
+    if(c.cut_words){const n=document.createElement('div');n.className='cut';n.textContent='It kept going for '+c.cut_words+' more words; cut here.';card.append(n)}
+    const foot=document.createElement('div');foot.className='foot';
+    const flag=document.createElement('label');const box2=document.createElement('input');box2.type='checkbox';box2.checked=p.flags.includes(c.slot);flag.className=box2.checked?'on':'';
+    box2.onchange=()=>{p.flags=box2.checked?[...new Set([...p.flags,c.slot])]:p.flags.filter(f=>f!==c.slot);save();render()};
+    flag.append(box2,document.createTextNode('Drops or changes something'));
+    const btn=document.createElement('button');btn.textContent=p.pick===c.slot?'Picked':'Pick';btn.className=p.pick===c.slot?'on':'';btn.onclick=()=>choose(c.slot);
+    foot.append(flag,btn);card.append(foot);box.append(card);
+  }
+  $('none').className=p.pick==='none'?'on':'';$('tie').className=p.pick==='tie'?'on':'';
+  $('original').textContent=it.original;$('input').textContent=it.input;
+  $('prev').disabled=pos===0;$('next').textContent=pos===items.length-1?'Last one':'Next';
+  $('hint').textContent=done()===items.length?'All picked. Thank you.':(done()>=30?'Thirty is enough to go on; more helps.':'');
+}
+function choose(v){const p=state();p.pick=p.pick===v?null:v;save();render()}
+function go(d){const n=pos+d;if(n<0||n>=items.length)return;pos=n;render();window.scrollTo({top:0})}
+async function save(){
+  const it=items[pos],p=state();$('status').textContent='saving';
+  try{const r=await fetch('/pick',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({item:it.id,pick:p.pick,flags:p.flags})});
+    $('status').textContent=r.ok?'saved':'not saved, try again'}
+  catch(e){$('status').textContent='not saved, is the server running?'}
+}
+$('none').onclick=()=>choose('none');$('tie').onclick=()=>choose('tie');
+$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+document.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey||!items.length)return;
+  if(['1','2','3'].includes(e.key))choose(e.key);
+  else if(e.key==='0')choose('none');
+  else if(e.key==='ArrowRight')go(1);
+  else if(e.key==='ArrowLeft')go(-1);
+});
+(async()=>{
+  items=await (await fetch('/items')).json();picks=await (await fetch('/picks')).json();
+  const open=items.findIndex(x=>!(picks[x.id]&&picks[x.id].pick));pos=open<0?0:open;
+  $('status').textContent='saved';render();
+})();
+</script>
+</body>
+</html>

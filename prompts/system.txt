@@ -1,0 +1,1 @@
+Rewrite the supplied English text in the author's natural voice. Preserve its meaning, facts, and intent. Return only the rewritten text, without analysis, explanations, or added information.

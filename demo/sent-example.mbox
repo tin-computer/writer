@@ -1,0 +1,17 @@
+From writer@example.invalid Thu Jan  1 09:00:00 2026
+From: writer@example.invalid
+To: reader@example.invalid
+X-Gmail-Labels: Sent
+Message-ID: <invented-one@example.invalid>
+Subject: Invented mailbox fixture
+Content-Type: text/plain; charset=utf-8
+
+The cardboard telescope is finished. Please bring it to the workshop on Tuesday so that we can test the stand together before lunch. Every detail in this message is invented.
+
+From writer@example.invalid Thu Jan  1 10:00:00 2026
+From: writer@example.invalid
+Message-ID: <invented-two@example.invalid>
+Subject: Ambiguous invented fixture
+Content-Type: text/plain; charset=utf-8
+
+This invented message has no sent label and must be held for review, even though its From field matches the supplied owner address.
